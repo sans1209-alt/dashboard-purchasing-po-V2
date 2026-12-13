@@ -653,3 +653,60 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Multi-Menu Bar */
+.menu-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  gap: 0;
+}
+
+.menu-tab {
+  appearance: none;
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 12px 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.menu-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.menu-tab.active {
+  background: var(--bg-inverted);
+  color: var(--text-inverted);
+  border-right-color: var(--bg-inverted);
+}
+
+.menu-tab small {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  background: rgba(128, 128, 128, 0.16);
+}
+
+.menu-tab.active small {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--text-inverted);
+}
+
+.menu-view[hidden] {
+  display: none;
+}

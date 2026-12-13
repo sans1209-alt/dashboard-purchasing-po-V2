@@ -19,6 +19,7 @@ const state = {
   pembelianItems: [],
   syncLogs: [],
   selectedPoId: null,
+  activeMenu: "overview",
   batchFiles: [],
   filters: {
     search: "",
@@ -49,6 +50,23 @@ const el = {
   poTableBody: document.getElementById("poTableBody"),
   tableSummaryCount: document.getElementById("tableSummaryCount"),
   syncLogBody: document.getElementById("syncLogBody"),
+  menuCountPo: document.getElementById("menuCountPo"),
+  menuCountPb: document.getElementById("menuCountPb"),
+  menuSisaBayarTab: document.getElementById("menuSisaBayarTab"),
+  menuSisaQtyTab: document.getElementById("menuSisaQtyTab"),
+  menuCountSupplier: document.getElementById("menuCountSupplier"),
+  menuCountLog: document.getElementById("menuCountLog"),
+  pbTableBody: document.getElementById("pbTableBody"),
+  pbSummaryCount: document.getElementById("pbSummaryCount"),
+  payTableBody: document.getElementById("payTableBody"),
+  paySummaryCount: document.getElementById("paySummaryCount"),
+  itemSisaTableBody: document.getElementById("itemSisaTableBody"),
+  itemSisaSummaryCount: document.getElementById("itemSisaSummaryCount"),
+  supplierTableBody: document.getElementById("supplierTableBody"),
+  supplierSummaryCount: document.getElementById("supplierSummaryCount"),
+  proyekTableBody: document.getElementById("proyekTableBody"),
+  proyekSummaryCount: document.getElementById("proyekSummaryCount"),
+  btnQuickBatchFromLog: document.getElementById("btnQuickBatchFromLog"),
   // PO Modal
   poModal: document.getElementById("poModal"),
   modalPoTitle: document.getElementById("modalPoTitle"),
@@ -341,10 +359,276 @@ function populateProyekFilter() {
   }
 }
 
+function getFilteredPoRows(rows) {
+  const q = state.filters.search.toLowerCase().trim();
+  return rows.filter((r) => {
+    if (state.filters.proyek && r.proyek !== state.filters.proyek) return false;
+    if (state.filters.statusKirim && r.status_kirim !== state.filters.statusKirim) return false;
+    if (state.filters.statusBayar && r.status_bayar !== state.filters.statusBayar) return false;
+    if (!q) return true;
+    const hay = [
+      r.no_po,
+      r.supplier,
+      r.proyek,
+      r.item_summary,
+      r.surat_jalan_list,
+      r.invoice_list,
+      r.keterangan_po
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function updateMenuBadges(rows) {
+  const uniqueSuppliers = new Set(rows.map((r) => r.supplier).filter(Boolean));
+  const totalSisaQty = rows.reduce((a, r) => a + Number(r.total_sisa_qty || 0), 0);
+  const totalSisaBayar = rows.reduce((a, r) => a + Number(r.total_sisa_bayar || 0), 0);
+
+  if (el.menuCountPo) el.menuCountPo.textContent = String(rows.length);
+  if (el.menuCountPb) el.menuCountPb.textContent = String(state.pembelian.length);
+  if (el.menuSisaBayarTab) el.menuSisaBayarTab.textContent = formatRupiah(totalSisaBayar);
+  if (el.menuSisaQtyTab) el.menuSisaQtyTab.textContent = formatQty(totalSisaQty);
+  if (el.menuCountSupplier) el.menuCountSupplier.textContent = String(uniqueSuppliers.size);
+  if (el.menuCountLog) el.menuCountLog.textContent = String(state.syncLogs.length);
+}
+
+function renderPengirimanMenu(filteredPoRows) {
+  if (!el.pbTableBody) return;
+  const allowedPoIds = new Set(filteredPoRows.map((p) => p.id));
+  const poMap = new Map(filteredPoRows.map((p) => [p.id, p]));
+  const q = state.filters.search.toLowerCase().trim();
+
+  const pbs = state.pembelian.filter((pb) => {
+    if (!allowedPoIds.has(pb.po_penerbit_id)) return false;
+    if (state.filters.statusBayar && pb.status_bayar !== state.filters.statusBayar) return false;
+    if (!q) return true;
+    const po = poMap.get(pb.po_penerbit_id);
+    const hay = [
+      pb.no_pembelian,
+      pb.no_surat_jalan,
+      pb.no_invoice,
+      pb.tgl_kirim,
+      po?.no_po,
+      po?.supplier,
+      po?.proyek
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (el.pbSummaryCount) el.pbSummaryCount.textContent = `${pbs.length} transaksi`;
+
+  if (!pbs.length) {
+    el.pbTableBody.innerHTML = `<tr><td colspan="12" class="empty-cell">Belum ada data PO Pembelian / Surat Jalan yang sesuai filter.</td></tr>`;
+    return;
+  }
+
+  el.pbTableBody.innerHTML = pbs
+    .map((pb) => {
+      const po = poMap.get(pb.po_penerbit_id);
+      const sisaBayar = Math.max(Number(pb.total_pembelian || 0) - Number(pb.yang_sudah_terbayar || 0), 0);
+      return `
+        <tr class="po-row" data-po-id="${escapeHtml(pb.po_penerbit_id)}">
+          <td class="mono cell-strong">${escapeHtml(pb.no_pembelian || "-")}</td>
+          <td class="mono">${escapeHtml(po?.no_po || "-")}</td>
+          <td><span class="badge badge-outline">${escapeHtml(po?.proyek || "-")}</span></td>
+          <td>${escapeHtml(po?.supplier || "-")}</td>
+          <td>${escapeHtml(pb.tgl_kirim || "-")}</td>
+          <td class="mono">${escapeHtml(pb.no_surat_jalan || "-")}</td>
+          <td class="mono">${escapeHtml(pb.no_invoice || "-")}</td>
+          <td class="num">${formatRupiah(pb.total_pembelian)}</td>
+          <td class="num">${formatRupiah(pb.yang_sudah_terbayar)}</td>
+          <td class="num cell-strong">${formatRupiah(sisaBayar)}</td>
+          <td>${statusBadge(pb.status_bayar || "BELUM LUNAS")}</td>
+          <td>
+            <button type="button" class="btn btn-ghost btn-sm btn-open-detail" data-po-id="${escapeHtml(pb.po_penerbit_id)}">
+              Buka PO
+            </button>
+          </td>
+        </tr>`;
+    })
+    .join("");
+}
+
+function renderPembayaranMenu(filteredPoRows) {
+  if (!el.payTableBody) return;
+  if (el.paySummaryCount) el.paySummaryCount.textContent = `${filteredPoRows.length} PO`;
+
+  if (!filteredPoRows.length) {
+    el.payTableBody.innerHTML = `<tr><td colspan="10" class="empty-cell">Belum ada data pembayaran PO.</td></tr>`;
+    return;
+  }
+
+  el.payTableBody.innerHTML = filteredPoRows
+    .map((r) => {
+      const sjInv = [
+        r.surat_jalan_list ? `SJ: ${r.surat_jalan_list}` : "",
+        r.invoice_list ? `INV: ${r.invoice_list}` : ""
+      ]
+        .filter(Boolean)
+        .join(" | ");
+
+      return `
+        <tr class="po-row" data-po-id="${escapeHtml(r.id)}">
+          <td class="mono cell-strong">${escapeHtml(r.no_po || "-")}</td>
+          <td><span class="badge badge-outline">${escapeHtml(r.proyek || "-")}</span></td>
+          <td>${escapeHtml(r.supplier || "-")}</td>
+          <td class="mono">${sjInv ? escapeHtml(sjInv) : `<span class="text-muted">-</span>`}</td>
+          <td class="num">${formatRupiah(r.total_po)}</td>
+          <td class="num">${formatRupiah(r.total_pembelian)}</td>
+          <td class="num">${formatRupiah(r.total_terbayar)}</td>
+          <td class="num cell-strong">${formatRupiah(r.total_sisa_bayar)}</td>
+          <td>${statusBadge(r.status_bayar)}</td>
+          <td>
+            <button type="button" class="btn btn-ghost btn-sm btn-open-detail" data-po-id="${escapeHtml(r.id)}">
+              Catat Bayar
+            </button>
+          </td>
+        </tr>`;
+    })
+    .join("");
+}
+
+function renderItemSisaMenu(filteredPoRows) {
+  if (!el.itemSisaTableBody) return;
+  const poMap = new Map(filteredPoRows.map((p) => [p.id, p]));
+  const q = state.filters.search.toLowerCase().trim();
+
+  const rows = [];
+  for (const it of state.items) {
+    const po = poMap.get(it.po_penerbit_id);
+    if (!po) continue;
+    if (q) {
+      const hay = [it.item_name, po.no_po, po.supplier, po.proyek].join(" ").toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    const sisaQty = Number(it.sisa_qty ?? it.quantity ?? 0);
+    const terkirim = Math.max(Number(it.quantity || 0) - sisaQty, 0);
+    rows.push({ it, po, terkirim, sisaQty });
+  }
+
+  if (el.itemSisaSummaryCount) el.itemSisaSummaryCount.textContent = `${rows.length} item`;
+
+  if (!rows.length) {
+    el.itemSisaTableBody.innerHTML = `<tr><td colspan="12" class="empty-cell">Belum ada data item PO.</td></tr>`;
+    return;
+  }
+
+  el.itemSisaTableBody.innerHTML = rows
+    .map(({ it, po, terkirim, sisaQty }) => `
+      <tr class="po-row" data-po-id="${escapeHtml(po.id)}">
+        <td class="mono cell-strong">${escapeHtml(po.no_po || "-")}</td>
+        <td><span class="badge badge-outline">${escapeHtml(po.proyek || "-")}</span></td>
+        <td>${escapeHtml(po.supplier || "-")}</td>
+        <td class="cell-strong">${escapeHtml(it.item_name || "-")}</td>
+        <td class="num">${formatQty(it.quantity)}</td>
+        <td class="num">${formatQty(terkirim)}</td>
+        <td class="num cell-strong">${formatQty(sisaQty)}</td>
+        <td>${escapeHtml(it.satuan || "-")}</td>
+        <td class="num">${formatRupiah(it.harga_satuan)}</td>
+        <td class="num">${formatRupiah(it.total)}</td>
+        <td>${statusBadge(it.status_item || "OPEN")}</td>
+        <td>
+          <button type="button" class="btn btn-ghost btn-sm btn-open-detail" data-po-id="${escapeHtml(po.id)}">
+            Alokasi Kirim
+          </button>
+        </td>
+      </tr>`)
+    .join("");
+}
+
+function renderSupplierProyekMenu(filteredPoRows) {
+  if (!el.supplierTableBody || !el.proyekTableBody) return;
+
+  const aggByKey = (keyFn) => {
+    const map = new Map();
+    for (const r of filteredPoRows) {
+      const k = keyFn(r) || "-";
+      if (!map.has(k)) {
+        map.set(k, {
+          name: k,
+          poCount: 0,
+          sisaQty: 0,
+          totalPo: 0,
+          terbayar: 0,
+          sisaBayar: 0
+        });
+      }
+      const cur = map.get(k);
+      cur.poCount += 1;
+      cur.sisaQty += Number(r.total_sisa_qty || 0);
+      cur.totalPo += Number(r.total_po || 0);
+      cur.terbayar += Number(r.total_terbayar || 0);
+      cur.sisaBayar += Number(r.total_sisa_bayar || 0);
+    }
+    return [...map.values()].sort((a, b) => b.totalPo - a.totalPo);
+  };
+
+  const supList = aggByKey((r) => r.supplier);
+  const prjList = aggByKey((r) => r.proyek);
+
+  if (el.supplierSummaryCount) el.supplierSummaryCount.textContent = `${supList.length} supplier`;
+  if (el.proyekSummaryCount) el.proyekSummaryCount.textContent = `${prjList.length} proyek`;
+
+  el.supplierTableBody.innerHTML = supList.length
+    ? supList
+        .map(
+          (s) => `
+          <tr>
+            <td class="cell-strong">${escapeHtml(s.name)}</td>
+            <td class="num">${s.poCount}</td>
+            <td class="num">${formatQty(s.sisaQty)}</td>
+            <td class="num cell-strong">${formatRupiah(s.totalPo)}</td>
+            <td class="num">${formatRupiah(s.terbayar)}</td>
+            <td class="num">${formatRupiah(s.sisaBayar)}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="6" class="empty-cell">Belum ada data supplier.</td></tr>`;
+
+  el.proyekTableBody.innerHTML = prjList.length
+    ? prjList
+        .map(
+          (p) => `
+          <tr>
+            <td><span class="badge badge-outline">${escapeHtml(p.name)}</span></td>
+            <td class="num">${p.poCount}</td>
+            <td class="num">${formatQty(p.sisaQty)}</td>
+            <td class="num cell-strong">${formatRupiah(p.totalPo)}</td>
+            <td class="num">${formatRupiah(p.terbayar)}</td>
+            <td class="num">${formatRupiah(p.sisaBayar)}</td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="6" class="empty-cell">Belum ada data proyek.</td></tr>`;
+}
+
+function setActiveMenu(menuKey) {
+  state.activeMenu = menuKey;
+  document.querySelectorAll(".menu-tab").forEach((tab) => {
+    const isMatch = tab.getAttribute("data-menu") === menuKey;
+    tab.classList.toggle("active", isMatch);
+  });
+  document.querySelectorAll(".menu-view").forEach((view) => {
+    const isMatch = view.id === `view-${menuKey}`;
+    view.hidden = !isMatch;
+    view.classList.toggle("active", isMatch);
+  });
+}
+
 function renderAll() {
   const rows = buildMonitoringRows();
+  const filteredRows = getFilteredPoRows(rows);
   renderKpis(rows);
-  renderPoTable(rows);
+  updateMenuBadges(rows);
+  renderPoTable(filteredRows);
+  renderPengirimanMenu(filteredRows);
+  renderPembayaranMenu(filteredRows);
+  renderItemSisaMenu(filteredRows);
+  renderSupplierProyekMenu(filteredRows);
   renderSyncLogs();
 }
 
@@ -381,28 +665,9 @@ function statusBadge(status) {
   return `<span class="badge badge-gray">${escapeHtml(s || "OPEN")}</span>`;
 }
 
-function renderPoTable(rows) {
-  const q = state.filters.search.toLowerCase().trim();
-  const filtered = rows.filter((r) => {
-    if (state.filters.proyek && r.proyek !== state.filters.proyek) return false;
-    if (state.filters.statusKirim && r.status_kirim !== state.filters.statusKirim) return false;
-    if (state.filters.statusBayar && r.status_bayar !== state.filters.statusBayar) return false;
-    if (!q) return true;
-    const hay = [
-      r.no_po,
-      r.supplier,
-      r.proyek,
-      r.item_summary,
-      r.surat_jalan_list,
-      r.invoice_list,
-      r.keterangan_po
-    ]
-      .join(" ")
-      .toLowerCase();
-    return hay.includes(q);
-  });
-
-  el.tableSummaryCount.textContent = `${filtered.length} dari ${rows.length} PO`;
+function renderPoTable(filtered) {
+  const totalAll = state.poList.length;
+  el.tableSummaryCount.textContent = `${filtered.length} dari ${totalAll} PO`;
 
   if (!filtered.length) {
     el.poTableBody.innerHTML = `
@@ -1149,19 +1414,19 @@ function bindEvents() {
   // Filters
   el.searchInput.addEventListener("input", (e) => {
     state.filters.search = e.target.value;
-    renderPoTable(buildMonitoringRows());
+    renderAll();
   });
   el.filterProyek.addEventListener("change", (e) => {
     state.filters.proyek = e.target.value;
-    renderPoTable(buildMonitoringRows());
+    renderAll();
   });
   el.filterStatusKirim.addEventListener("change", (e) => {
     state.filters.statusKirim = e.target.value;
-    renderPoTable(buildMonitoringRows());
+    renderAll();
   });
   el.filterStatusBayar.addEventListener("change", (e) => {
     state.filters.statusBayar = e.target.value;
-    renderPoTable(buildMonitoringRows());
+    renderAll();
   });
   el.btnResetFilter.addEventListener("click", () => {
     state.filters = { search: "", proyek: "", statusKirim: "", statusBayar: "" };
@@ -1169,7 +1434,7 @@ function bindEvents() {
     el.filterProyek.value = "";
     el.filterStatusKirim.value = "";
     el.filterStatusBayar.value = "";
-    renderPoTable(buildMonitoringRows());
+    renderAll();
   });
 
   // Table row click -> open PO detail modal
@@ -1216,6 +1481,31 @@ function bindEvents() {
     el.configModal.hidden = true;
     await refreshAllData();
     showToast("Konfigurasi Supabase disimpan.");
+  });
+
+  // Multi-menu tab switching
+  document.querySelectorAll(".menu-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const menuKey = tab.getAttribute("data-menu");
+      if (menuKey) setActiveMenu(menuKey);
+    });
+  });
+
+  if (el.btnQuickBatchFromLog) {
+    el.btnQuickBatchFromLog.addEventListener("click", () => {
+      el.btnOpenBatchSync.click();
+    });
+  }
+
+  // Row click delegation across all PO sub-tables
+  [el.pbTableBody, el.payTableBody, el.itemSisaTableBody].forEach((tbody) => {
+    if (!tbody) return;
+    tbody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".btn-open-detail");
+      const row = e.target.closest("tr.po-row");
+      const poId = (btn && btn.dataset.poId) || (row && row.dataset.poId);
+      if (poId) openPoModal(poId);
+    });
   });
 
   el.btnClearConfig.addEventListener("click", async () => {
