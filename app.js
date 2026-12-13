@@ -257,7 +257,10 @@ function buildMonitoringRows() {
 
     const sjList = [...new Set(poPbs.map((p) => p.no_surat_jalan).filter(Boolean))].join(", ");
     const invList = [...new Set(poPbs.map((p) => p.no_invoice).filter(Boolean))].join(", ");
-    const itemSummary = poItems.map((i) => i.item_name).filter(Boolean).join(", ");
+    const allItemNames = poItems.map((i) => i.item_name).filter(Boolean);
+    const itemSummary = allItemNames.length > 3
+      ? `${allItemNames.slice(0, 3).join(", ")} (+${allItemNames.length - 3} item)`
+      : allItemNames.join(", ");
 
     return {
       ...po,
@@ -655,14 +658,17 @@ function renderKpis(rows) {
 }
 
 function statusBadge(status) {
-  const s = (status || "").toUpperCase();
+  const s = (status || "").toUpperCase().trim();
   if (s === "DONE" || s === "LUNAS" || s === "SUCCESS") {
-    return `<span class="badge badge-solid">${escapeHtml(s)}</span>`;
+    return `<span class="badge badge-status-done">${escapeHtml(s)}</span>`;
   }
-  if (s === "PARTIAL" || s === "PARTIAL PAID") {
-    return `<span class="badge badge-outline">${escapeHtml(s)}</span>`;
+  if (s === "PARTIAL" || s === "PARTIAL PAID" || s === "SEBAGIAN") {
+    return `<span class="badge badge-status-partial">${escapeHtml(s)}</span>`;
   }
-  return `<span class="badge badge-gray">${escapeHtml(s || "OPEN")}</span>`;
+  if (s === "BELUM LUNAS" || s === "OPEN" || s === "FAILED" || s === "ERROR") {
+    return `<span class="badge badge-status-open">${escapeHtml(s || "OPEN")}</span>`;
+  }
+  return `<span class="badge badge-status-neutral">${escapeHtml(s || "-")}</span>`;
 }
 
 function renderPoTable(filtered) {
@@ -693,11 +699,11 @@ function renderPoTable(filtered) {
           <td class="mono cell-strong">${escapeHtml(r.no_po || "-")}</td>
           <td>${escapeHtml(r.tgl_po || "-")}</td>
           <td><span class="badge badge-outline">${escapeHtml(r.proyek || "-")}</span></td>
-          <td>
+          <td class="supplier-cell">
             <span class="cell-strong">${escapeHtml(r.supplier || "-")}</span>
             ${r.keterangan_po ? `<span class="cell-sub">${escapeHtml(r.keterangan_po.slice(0, 52))}</span>` : ""}
           </td>
-          <td>${escapeHtml(r.item_summary || "-")} <span class="cell-sub">${r.item_count} item</span></td>
+          <td class="item-summary-cell">${escapeHtml(r.item_summary || "-")} <span class="cell-sub">${r.item_count} item</span></td>
           <td class="num">${formatQty(r.total_qty_po)}</td>
           <td class="num">${formatQty(r.total_qty_terkirim)}</td>
           <td class="num cell-strong">${formatQty(r.total_sisa_qty)}</td>
