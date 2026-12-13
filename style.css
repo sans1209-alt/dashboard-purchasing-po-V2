@@ -1045,3 +1045,160 @@ body {
   background: #d97706;
   color: #ffffff;
 }
+
+
+/* ============================================================================
+   UI POLISH v6 — REFINED SAAS LEDGER AESTHETIC (PRESERVING ALL V5 HOOKS)
+   ============================================================================ */
+:root {
+  --bg-page: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-inverted: #0f172a;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-inverted: #ffffff;
+  --border-strong: #1e293b;
+  --border-subtle: #e2e8f0;
+  --border-medium: #cbd5e1;
+  --radius-none: 6px;
+  --radius-sm: 8px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+body {
+  background: radial-gradient(circle at top right, #eef2ff 0%, var(--bg-page) 42%);
+  color: var(--text-primary);
+}
+
+.topbar {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+  border-bottom: 2px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 16px 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.brand-mark {
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+.brand-title {
+  letter-spacing: -0.02em;
+}
+
+.menu-bar {
+  margin-top: 14px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.menu-tab {
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  transition: all 140ms ease;
+}
+
+.menu-tab:hover {
+  border-color: var(--border-medium);
+  background: var(--bg-subtle);
+  transform: translateY(-1px);
+}
+
+.menu-tab.active {
+  background: var(--bg-inverted);
+  color: var(--text-inverted);
+  border-color: var(--bg-inverted);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.kpi-grid {
+  margin-top: 14px;
+  gap: 12px;
+}
+
+.kpi-card,
+.panel,
+.dash-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+.kpi-card {
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.kpi-card:hover {
+  border-color: var(--border-medium);
+  transform: translateY(-1px);
+}
+
+.toolbar {
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-card);
+}
+
+.btn {
+  border-radius: 8px;
+  transition: all 140ms ease;
+}
+
+.btn-primary {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: #1e293b;
+  border-color: #1e293b;
+}
+
+.btn-ghost {
+  background: #ffffff;
+  border-color: var(--border-medium);
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.badge {
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.data-table thead th {
+  background: #f8fafc;
+  color: #475569;
+  border-bottom: 1.5px solid var(--border-medium);
+}
+
+.data-table tbody td {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.modal-card {
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+}
