@@ -3,732 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PURCHASE LEDGER — Purchasing & PO Monitoring</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
-    rel="stylesheet"
-  />
+  <title>Daftar PO Penerbit & Monitoring Pengiriman</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand-block">
-        <div class="brand-mark" aria-hidden="true">■</div>
-        <div>
-          <h1 class="brand-title">PURCHASE LEDGER</h1>
-          <p class="brand-subtitle">PO Penerbit · PO Pembelian Multi-Pengiriman · Surat Jalan &amp; Invoice</p>
-        </div>
-      </div>
+  <div class="container">
+    <div class="filter-bar">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="text"
+        placeholder="Cari No. PO, Supplier, Item, No. SJ, No. Invoice..."
+      />
 
-      <div class="topbar-actions">
-        <span id="connectionBadge" class="badge badge-outline">MODE LOKAL (BELUM TERHUBUNG)</span>
-        <button id="btnOpenConfig" class="btn btn-ghost" type="button">Konfigurasi Supabase</button>
-        <button id="btnOpenBatchSync" class="btn btn-primary" type="button">+ Batch Sinkron CSV</button>
-      </div>
-    </header>
-
-    <!-- Multi-Menu Navigation Bar -->
-    <nav class="menu-bar" aria-label="Navigasi Utama">
-      <button type="button" class="menu-tab active" data-menu="dashboard">
-        <span>00 · DASHBOARD</span>
-        <small id="menuDashQuarter" class="mono">ALL</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="overview">
-        <span>01 · RINGKASAN &amp; PO PENERBIT</span>
-        <small id="menuCountPo" class="mono">0</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="pengiriman">
-        <span>02 · PO PEMBELIAN &amp; SJ</span>
-        <small id="menuCountPb" class="mono">0</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="pembayaran">
-        <span>03 · PEMBAYARAN &amp; SISA HUTANG</span>
-        <small id="menuSisaBayarTab" class="mono">Rp 0</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="item_sisa">
-        <span>04 · SISA BARANG BELUM KIRIM</span>
-        <small id="menuSisaQtyTab" class="mono">0</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="supplier_proyek">
-        <span>05 · REKAP SUPPLIER &amp; PROYEK</span>
-        <small id="menuCountSupplier" class="mono">0</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="laporan_periode">
-        <span>06 · LAPORAN BULANAN &amp; KUARTAL</span>
-        <small id="menuCountPeriod" class="mono">12 BLN</small>
-      </button>
-      <button type="button" class="menu-tab" data-menu="sync_log">
-        <span>07 · RIWAYAT BATCH CSV</span>
-        <small id="menuCountLog" class="mono">0</small>
-      </button>
-    </nav>
-
-    <section class="kpi-grid" aria-label="Ringkasan Purchasing">
-      <article class="kpi-card">
-        <span class="kpi-label">TOTAL PO PENERBIT</span>
-        <strong id="kpiTotalPo" class="kpi-value mono">Rp 0</strong>
-        <span id="kpiCountPo" class="kpi-meta">0 PO aktif</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">SISA BARANG BELUM KIRIM</span>
-        <strong id="kpiSisaQty" class="kpi-value mono">0</strong>
-        <span id="kpiStatusKirimMeta" class="kpi-meta">0 DONE · 0 PARTIAL · 0 OPEN</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">TOTAL PO PEMBELIAN (SJ / INV)</span>
-        <strong id="kpiTotalPembelian" class="kpi-value mono">Rp 0</strong>
-        <span id="kpiCountPembelian" class="kpi-meta">0 transaksi pengiriman</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">TERBAYAR / SISA BAYAR</span>
-        <strong id="kpiTerbayar" class="kpi-value mono">Rp 0</strong>
-        <span id="kpiSisaBayar" class="kpi-meta mono">Sisa: Rp 0</span>
-      </article>
-    </section>
-
-    <section class="toolbar" aria-label="Filter Daftar PO">
-      <div class="search-wrap">
-        <input
-          id="searchInput"
-          type="search"
-          class="input"
-          placeholder="Cari No. PO, Supplier, Item, No. SJ, No. Invoice..."
-        />
-      </div>
-
-      <div class="filter-group">
-        <select id="filterBulan" class="select" aria-label="Filter Bulan">
-          <option value="">Semua Bulan</option>
-          <option value="01">Januari</option>
-          <option value="02">Februari</option>
-          <option value="03">Maret</option>
-          <option value="04">April</option>
-          <option value="05">Mei</option>
-          <option value="06">Juni</option>
-          <option value="07">Juli</option>
-          <option value="08">Agustus</option>
-          <option value="09">September</option>
-          <option value="10">Oktober</option>
-          <option value="11">November</option>
-          <option value="12">Desember</option>
+      <div class="filter-controls">
+        <select id="filterBulan" title="Filter Bulan dari Tanggal PO">
+          <option value="ALL">Semua Bulan</option>
         </select>
 
-        <select id="filterProyek" class="select" aria-label="Filter Proyek">
-          <option value="">Semua Proyek</option>
+        <select id="filterJenis" title="Filter Tambahan / Revisi">
+          <option value="ALL">Semua Jenis</option>
+          <option value="TAMBAHAN">Tambahan</option>
+          <option value="REVISI">Revisi</option>
+          <option value="NORMAL">Normal</option>
         </select>
 
-        <select id="filterStatusKirim" class="select" aria-label="Filter Status Pengiriman">
-          <option value="">Semua Status Kirim</option>
-          <option value="OPEN">OPEN (Belum Kirim)</option>
-          <option value="PARTIAL">PARTIAL (Sebagian)</option>
-          <option value="DONE">DONE (Selesai Kirim)</option>
+        <select id="filterProyek" title="Filter Proyek">
+          <option value="ALL">Semua Proyek</option>
         </select>
 
-        <select id="filterStatusBayar" class="select" aria-label="Filter Status Pembayaran">
-          <option value="">Semua Status Bayar</option>
-          <option value="BELUM LUNAS">BELUM LUNAS</option>
-          <option value="PARTIAL PAID">PARTIAL PAID</option>
+        <select id="filterKirim" title="Filter Status Kirim">
+          <option value="ALL">Semua Status Kirim</option>
+          <option value="DONE">DONE</option>
+          <option value="PARTIAL">PARTIAL</option>
+          <option value="BELUM KIRIM">BELUM KIRIM</option>
+        </select>
+
+        <select id="filterBayar" title="Filter Status Bayar">
+          <option value="ALL">Semua Status Bayar</option>
           <option value="LUNAS">LUNAS</option>
+          <option value="BELUM LUNAS">BELUM LUNAS</option>
         </select>
 
-        <button id="btnResetFilter" class="btn btn-ghost btn-sm" type="button">Reset</button>
+        <button id="btnReset" type="button">Reset</button>
       </div>
-    </section>
-
-    <!-- MENU 00: DASHBOARD -->
-    <div id="view-dashboard" class="menu-view active">
-      <section class="ledger-card" aria-label="Dashboard Performa Kuartal">
-        <div class="ledger-head">
-          <div>
-            <h2>DASHBOARD MONITORING PO, PENGIRIMAN &amp; KUARTAL</h2>
-            <p class="ledger-sub">Visualisasi tren bulanan, komposisi kuartal (Q1–Q4), dan status pemenuhan pengiriman.</p>
-          </div>
-          <span id="dashActiveFilterLabel" class="mono text-muted">Semua Periode</span>
-        </div>
-
-        <div class="dash-grid">
-          <article class="dash-panel">
-            <h3>KOMPOSISI KUARTAL (Q1 – Q4)</h3>
-            <div id="quarterCardsGrid" class="quarter-grid"></div>
-          </article>
-
-          <article class="dash-panel">
-            <h3>GRAFIK NILAI PO PENERBIT VS TERBAYAR PER BULAN</h3>
-            <div id="monthlyChartBox" class="bar-chart-list"></div>
-          </article>
-        </div>
-
-        <div class="dash-bottom-grid">
-          <article class="dash-panel">
-            <h3>RINGKASAN STATUS PENGIRIMAN</h3>
-            <div id="dashStatusKirimBars" class="status-meter-list"></div>
-          </article>
-          <article class="dash-panel">
-            <h3>RINGKASAN DOKUMEN FOTO TERUPLOAD</h3>
-            <div id="dashDocsSummary" class="docs-summary-box"></div>
-          </article>
-        </div>
-      </section>
     </div>
 
-    <!-- MENU 01: RINGKASAN & PO PENERBIT -->
-    <div id="view-overview" class="menu-view" hidden>
-      <section class="ledger-card" aria-label="Daftar PO">
-        <div class="ledger-head">
-          <div>
-            <h2>DAFTAR PO PENERBIT &amp; MONITORING PENGIRIMAN</h2>
-            <p class="ledger-sub">Klik baris PO untuk mengelola PO Pembelian (Surat Jalan, Invoice, Pembayaran), upload foto PO/SJ/Invoice, atau melihat sisa item.</p>
-          </div>
-          <span id="tableSummaryCount" class="mono text-muted">0 data</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>NO. PO</th>
-                <th>TGL PO</th>
-                <th>PROYEK</th>
-                <th>SUPPLIER</th>
-                <th>ITEM RINGKAS</th>
-                <th class="num">QTY PO</th>
-                <th class="num">TERKIRIM</th>
-                <th class="num">SISA KIRIM</th>
-                <th class="num">TOTAL PO</th>
-                <th>SJ / INVOICE</th>
-                <th>FOTO</th>
-                <th>STATUS KIRIM</th>
-                <th>STATUS BAYAR</th>
-                <th class="actions-col">AKSI</th>
-              </tr>
-            </thead>
-            <tbody id="poTableBody">
-              <tr>
-                <td colspan="14" class="empty-cell">Memuat data...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+    <div class="summary-strip">
+      <div class="summary-box">Total Tampil: <strong id="sumTotal">0</strong></div>
+      <div class="summary-box tambahan">Tambahan: <strong id="sumTambahan">0</strong></div>
+      <div class="summary-box revisi">Revisi: <strong id="sumRevisi">0</strong></div>
+      <div class="summary-box">Sisa Kirim: <strong id="sumSisa">0</strong></div>
     </div>
 
-    <!-- MENU 02: PO PEMBELIAN & SURAT JALAN -->
-    <div id="view-pengiriman" class="menu-view" hidden>
-      <section class="ledger-card" aria-label="Daftar PO Pembelian & Surat Jalan">
-        <div class="ledger-head">
-          <div>
-            <h2>PO PEMBELIAN, SURAT JALAN &amp; INVOICE</h2>
-            <p class="ledger-sub">Seluruh transaksi pengiriman/penagihan per PO Pembelian (mendukung &gt;1x pengiriman untuk 1 PO Penerbit).</p>
-          </div>
-          <span id="pbSummaryCount" class="mono text-muted">0 transaksi</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>NO. PEMBELIAN</th>
-                <th>NO. PO PENERBIT</th>
-                <th>PROYEK</th>
-                <th>SUPPLIER</th>
-                <th>TGL KIRIM</th>
-                <th>NO. SURAT JALAN</th>
-                <th>NO. INVOICE</th>
-                <th>FOTO SJ/INV</th>
-                <th class="num">TOTAL PB</th>
-                <th class="num">TERBAYAR</th>
-                <th class="num">SISA BAYAR</th>
-                <th>STATUS BAYAR</th>
-                <th>AKSI</th>
-              </tr>
-            </thead>
-            <tbody id="pbTableBody">
-              <tr>
-                <td colspan="13" class="empty-cell">Belum ada data PO Pembelian.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- MENU 03: PEMBAYARAN & SISA HUTANG -->
-    <div id="view-pembayaran" class="menu-view" hidden>
-      <section class="ledger-card" aria-label="Monitoring Pembayaran & Sisa Hutang">
-        <div class="ledger-head">
-          <div>
-            <h2>MONITORING PEMBAYARAN &amp; SISA BELUM TERBAYAR</h2>
-            <p class="ledger-sub">Rekap nilai PO, pembayaran masuk, dan sisa kewajiban bayar per PO Penerbit.</p>
-          </div>
-          <span id="paySummaryCount" class="mono text-muted">0 PO</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>NO. PO</th>
-                <th>PROYEK</th>
-                <th>SUPPLIER</th>
-                <th>SJ / INVOICE</th>
-                <th class="num">TOTAL PO</th>
-                <th class="num">TOTAL PB</th>
-                <th class="num">TERBAYAR</th>
-                <th class="num">SISA BAYAR</th>
-                <th>STATUS BAYAR</th>
-                <th>AKSI</th>
-              </tr>
-            </thead>
-            <tbody id="payTableBody">
-              <tr>
-                <td colspan="10" class="empty-cell">Belum ada data pembayaran.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- MENU 04: SISA BARANG BELUM KIRIM -->
-    <div id="view-item_sisa" class="menu-view" hidden>
-      <section class="ledger-card" aria-label="Detail Sisa Barang Belum Dikirim">
-        <div class="ledger-head">
-          <div>
-            <h2>DETAIL ITEM &amp; SISA BARANG BELUM DIKIRIM</h2>
-            <p class="ledger-sub">Rincian per baris item PO untuk memantau kuantitas terpesan, terkirim, dan sisa kirim.</p>
-          </div>
-          <span id="itemSisaSummaryCount" class="mono text-muted">0 item</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>NO. PO</th>
-                <th>PROYEK</th>
-                <th>SUPPLIER</th>
-                <th>ITEM</th>
-                <th class="num">QTY PO</th>
-                <th class="num">TERKIRIM</th>
-                <th class="num">SISA QTY</th>
-                <th>SATUAN</th>
-                <th class="num">HARGA SATUAN</th>
-                <th class="num">TOTAL ITEM</th>
-                <th>STATUS ITEM</th>
-                <th>AKSI</th>
-              </tr>
-            </thead>
-            <tbody id="itemSisaTableBody">
-              <tr>
-                <td colspan="12" class="empty-cell">Belum ada data item.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- MENU 05: REKAP SUPPLIER & PROYEK -->
-    <div id="view-supplier_proyek" class="menu-view" hidden>
-      <section class="ledger-card" aria-label="Rekap per Supplier">
-        <div class="ledger-head">
-          <div>
-            <h2>REKAP PER SUPPLIER</h2>
-            <p class="ledger-sub">Agregasi jumlah PO, sisa kuantitas kirim, nilai PO, terbayar, dan sisa bayar per supplier.</p>
-          </div>
-          <span id="supplierSummaryCount" class="mono text-muted">0 supplier</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>SUPPLIER</th>
-                <th class="num">JUMLAH PO</th>
-                <th class="num">SISA QTY KIRIM</th>
-                <th class="num">TOTAL PO</th>
-                <th class="num">TERBAYAR</th>
-                <th class="num">SISA BAYAR</th>
-              </tr>
-            </thead>
-            <tbody id="supplierTableBody">
-              <tr>
-                <td colspan="6" class="empty-cell">Belum ada data supplier.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="ledger-card" aria-label="Rekap per Proyek">
-        <div class="ledger-head">
-          <div>
-            <h2>REKAP PER PROYEK</h2>
-            <p class="ledger-sub">Agregasi nilai PO dan progres pengiriman/pembayaran per proyek.</p>
-          </div>
-          <span id="proyekSummaryCount" class="mono text-muted">0 proyek</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>PROYEK</th>
-                <th class="num">JUMLAH PO</th>
-                <th class="num">SISA QTY KIRIM</th>
-                <th class="num">TOTAL PO</th>
-                <th class="num">TERBAYAR</th>
-                <th class="num">SISA BAYAR</th>
-              </tr>
-            </thead>
-            <tbody id="proyekTableBody">
-              <tr>
-                <td colspan="6" class="empty-cell">Belum ada data proyek.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- MENU 06: LAPORAN BULANAN & KUARTAL -->
-    <div id="view-laporan_periode" class="menu-view" hidden>
-      <section class="ledger-card" aria-label="Laporan Kuartalan">
-        <div class="ledger-head">
-          <div>
-            <h2>LAPORAN KUARTALAN (Q1 · Q2 · Q3 · Q4)</h2>
-            <p class="ledger-sub">Rekap akumulasi nilai PO Penerbit, PO Pembelian, terbayar, sisa hutang, dan sisa qty per kuartal.</p>
-          </div>
-          <span class="mono text-muted">4 Kuartal</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>KUARTAL</th>
-                <th>BULAN CAKUPAN</th>
-                <th class="num">JUMLAH PO</th>
-                <th class="num">SISA QTY KIRIM</th>
-                <th class="num">TOTAL PO PENERBIT</th>
-                <th class="num">TOTAL PO PEMBELIAN</th>
-                <th class="num">TERBAYAR</th>
-                <th class="num">SISA BAYAR</th>
-              </tr>
-            </thead>
-            <tbody id="quarterReportBody">
-              <tr>
-                <td colspan="8" class="empty-cell">Memuat laporan kuartal...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="ledger-card" aria-label="Laporan Bulanan">
-        <div class="ledger-head">
-          <div>
-            <h2>LAPORAN BULANAN (JANUARI – DESEMBER)</h2>
-            <p class="ledger-sub">Rincian performa per bulan berdasarkan tanggal PO (klik bulan untuk memfilter data).</p>
-          </div>
-          <span class="mono text-muted">12 Bulan</span>
-        </div>
-
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>BULAN</th>
-                <th>KUARTAL</th>
-                <th class="num">JUMLAH PO</th>
-                <th class="num">SISA QTY KIRIM</th>
-                <th class="num">TOTAL PO PENERBIT</th>
-                <th class="num">TOTAL PO PEMBELIAN</th>
-                <th class="num">TERBAYAR</th>
-                <th class="num">SISA BAYAR</th>
-              </tr>
-            </thead>
-            <tbody id="monthlyReportBody">
-              <tr>
-                <td colspan="8" class="empty-cell">Memuat laporan bulanan...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- MENU 07: RIWAYAT BATCH CSV -->
-    <div id="view-sync_log" class="menu-view" hidden>
-      <section class="ledger-card history-card" aria-label="Riwayat Sinkronisasi Batch">
-        <div class="ledger-head">
-          <div>
-            <h2>RIWAYAT BATCH SINKRON CSV</h2>
-            <p class="ledger-sub">Catatan sinkronisasi multi-file CSV ke Supabase / penyimpanan lokal.</p>
-          </div>
-          <button id="btnQuickBatchFromLog" class="btn btn-primary btn-sm" type="button">+ Import CSV Baru</button>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table compact">
-            <thead>
-              <tr>
-                <th>WAKTU</th>
-                <th>NAMA FILE</th>
-                <th class="num">BARIS</th>
-                <th class="num">PO UPSERT</th>
-                <th class="num">PEMBELIAN</th>
-                <th>STATUS</th>
-                <th>CATATAN</th>
-              </tr>
-            </thead>
-            <tbody id="syncLogBody">
-              <tr>
-                <td colspan="7" class="empty-cell">Belum ada riwayat sinkronisasi.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- Modal Detail PO & Input PO Pembelian (>1x per PO Penerbit) -->
-  <div id="poModal" class="modal-backdrop" hidden>
-    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="modalPoTitle">
-      <div class="modal-header">
+    <div class="panel">
+      <div class="panel-header">
         <div>
-          <span class="eyebrow">DETAIL PO PENERBIT, DOKUMEN FOTO &amp; PENGIRIMAN BERTAHAP</span>
-          <h3 id="modalPoTitle" class="mono">-</h3>
+          <h1>Daftar PO Penerbit & Monitoring Pengiriman</h1>
+          <p>Klik baris PO untuk mengelola PO Pembelian (Surat Jalan, Invoice, Pembayaran), upload foto PO/SJ/Invoice, atau melihat sisa item.</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="poModal">✕ Tutup</button>
+        <div id="counterText" class="counter">0 dari 0 PO</div>
       </div>
 
-      <div class="modal-body">
-        <div id="poMetaGrid" class="meta-grid"></div>
-
-        <!-- Upload Foto Dokumen PO Penerbit -->
-        <div class="section-block doc-upload-card">
-          <div class="section-head">
-            <h4>Lampiran Foto Dokumen PO Penerbit (Scan / Foto PO)</h4>
-            <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-              + Upload Foto PO
-              <input id="poPhotoInput" type="file" accept="image/*" multiple hidden />
-            </label>
-          </div>
-          <div id="poPhotoGallery" class="photo-gallery"></div>
-        </div>
-
-        <div class="section-block">
-          <div class="section-head">
-            <h4>1. Daftar Item PO &amp; Sisa Barang Belum Dikirim</h4>
-            <span id="modalItemProgress" class="mono text-muted"></span>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table compact">
-              <thead>
-                <tr>
-                  <th>ITEM</th>
-                  <th class="num">QTY PO</th>
-                  <th class="num">TERKIRIM</th>
-                  <th class="num">SISA QTY</th>
-                  <th>SATUAN</th>
-                  <th class="num">TOTAL ITEM</th>
-                  <th>STATUS</th>
-                </tr>
-              </thead>
-              <tbody id="modalItemsBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="section-block">
-          <div class="section-head">
-            <h4>2. Riwayat PO Pembelian (Surat Jalan, Invoice &amp; Pembayaran)</h4>
-            <span class="text-muted">Bisa dibuat &gt; 1x untuk PO Penerbit yang sama</span>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table compact">
-              <thead>
-                <tr>
-                  <th>NO. PEMBELIAN</th>
-                  <th>TGL KIRIM</th>
-                  <th>NO. SURAT JALAN</th>
-                  <th>NO. INVOICE</th>
-                  <th>FOTO SJ/INV</th>
-                  <th class="num">TOTAL</th>
-                  <th class="num">TERBAYAR</th>
-                  <th class="num">SISA BAYAR</th>
-                  <th>STATUS BAYAR</th>
-                  <th>AKSI</th>
-                </tr>
-              </thead>
-              <tbody id="modalPembelianBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <form id="formPoPembelian" class="form-panel">
-          <div class="section-head">
-            <h4>3. Tambah PO Pembelian Baru (Pengiriman / Surat Jalan / Invoice / Pembayaran)</h4>
-          </div>
-
-          <div class="form-grid-4">
-            <label class="field">
-              <span>No. Pembelian *</span>
-              <input type="text" id="pbNoPembelian" class="input" placeholder="cth: 2026/12/BRSX/024-B" required />
-            </label>
-            <label class="field">
-              <span>Tanggal Kirim</span>
-              <input type="text" id="pbTglKirim" class="input" placeholder="cth: 14 Desember 2026" />
-            </label>
-            <label class="field">
-              <span>No. Surat Jalan</span>
-              <input type="text" id="pbNoSj" class="input" placeholder="cth: SJ-285" />
-            </label>
-            <label class="field">
-              <span>No. Invoice &amp; Tgl</span>
-              <input type="text" id="pbNoInvoice" class="input" placeholder="cth: INV-009 (15 Des 2026)" />
-            </label>
-          </div>
-
-          <div class="form-grid-2">
-            <label class="field">
-              <span>Upload Foto Surat Jalan (SJ)</span>
-              <input type="file" id="pbSjPhotoInput" accept="image/*" multiple class="input file-input" />
-            </label>
-            <label class="field">
-              <span>Upload Foto Invoice</span>
-              <input type="file" id="pbInvPhotoInput" accept="image/*" multiple class="input file-input" />
-            </label>
-          </div>
-
-          <div class="section-head sub-head">
-            <h5>Alokasi Qty Pengiriman per Item (Otomatis Mengurangi Sisa Barang)</h5>
-          </div>
-          <div id="pbAllocationsList" class="allocations-box"></div>
-
-          <div class="form-grid-4">
-            <label class="field">
-              <span>Total PO Pembelian (Rp)</span>
-              <input type="number" step="0.01" id="pbTotal" class="input mono" placeholder="0" />
-            </label>
-            <label class="field">
-              <span>Yang Sudah Terbayar (Rp)</span>
-              <input type="number" step="0.01" id="pbTerbayar" class="input mono" placeholder="0" />
-            </label>
-            <label class="field">
-              <span>Tanggal Bayar</span>
-              <input type="text" id="pbTglBayar" class="input" placeholder="cth: 16 Desember 2026" />
-            </label>
-            <label class="field">
-              <span>Status Bayar</span>
-              <select id="pbStatusBayar" class="select">
-                <option value="BELUM LUNAS">BELUM LUNAS</option>
-                <option value="LUNAS">LUNAS</option>
-              </select>
-            </label>
-          </div>
-
-          <label class="field">
-            <span>Catatan / Keterangan Pembayaran</span>
-            <input type="text" id="pbCatatan" class="input" placeholder="Opsional: termin, rekening, bukti transfer..." />
-          </label>
-
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Simpan PO Pembelian &amp; Update Sisa</button>
-          </div>
-        </form>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No. PO</th>
+              <th>Tgl PO</th>
+              <th>Proyek</th>
+              <th>Supplier</th>
+              <th>Item Ringkas</th>
+              <th class="num">Qty PO</th>
+              <th class="num">Terkirim</th>
+              <th class="num">Sisa Kirim</th>
+              <th class="num">Total PO</th>
+              <th>SJ / Invoice</th>
+              <th class="center">Foto</th>
+              <th class="center">Status Kirim</th>
+              <th class="center">Status Bayar</th>
+              <th class="num">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
-
-  <!-- Modal Lightbox Foto Dokumen -->
-  <div id="photoPreviewModal" class="modal-backdrop" hidden>
-    <div class="modal-card modal-md" role="dialog" aria-modal="true" aria-labelledby="photoPreviewTitle">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow" id="photoPreviewType">DOKUMEN FOTO</span>
-          <h3 id="photoPreviewTitle">Preview Foto</h3>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="photoPreviewModal">✕ Tutup</button>
-      </div>
-      <div class="modal-body" style="align-items:center;">
-        <img id="photoPreviewImg" src="" alt="Preview Dokumen" class="lightbox-img" />
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Batch Sinkron Multi-File CSV -->
-  <div id="batchModal" class="modal-backdrop" hidden>
-    <div class="modal-card modal-md" role="dialog" aria-modal="true" aria-labelledby="batchModalTitle">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow">IMPORT &amp; SINKRONISASI DATA LAMA</span>
-          <h3 id="batchModalTitle">Batch Sinkron Lebih dari 1 File CSV</h3>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="batchModal">✕ Tutup</button>
-      </div>
-
-      <div class="modal-body">
-        <p class="text-muted">
-          Pilih <strong>satu atau beberapa file CSV</strong> sekaligus (mendukung format seperti <code>Tester PO - DESEMBER.csv</code>, pemisah koma/titik koma, serta format angka/rupiah Indonesia).
-        </p>
-
-        <label class="dropzone" for="csvFileInput">
-          <input id="csvFileInput" type="file" accept=".csv,text/csv" multiple hidden />
-          <strong class="dropzone-title">Klik untuk memilih beberapa file CSV</strong>
-          <span class="dropzone-sub">Bisa memilih lebih dari 1 file sekaligus (multi-select)</span>
-        </label>
-
-        <div id="selectedFilesBox" class="selected-files"></div>
-        <div id="batchProgressBox" class="batch-log"></div>
-
-        <div class="form-actions">
-          <button id="btnRunBatchSync" type="button" class="btn btn-primary" disabled>
-            Mulai Sinkronisasi Batch
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Konfigurasi Supabase -->
-  <div id="configModal" class="modal-backdrop" hidden>
-    <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow">KONEKSI DATABASE</span>
-          <h3 id="configModalTitle">Konfigurasi Supabase</h3>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="configModal">✕ Tutup</button>
-      </div>
-
-      <form id="formConfig" class="modal-body">
-        <label class="field">
-          <span>Supabase Project URL</span>
-          <input id="cfgUrl" type="url" class="input mono" placeholder="https://xxxx.supabase.co" required />
-        </label>
-        <label class="field">
-          <span>Supabase Anon Key (Public)</span>
-          <input id="cfgKey" type="text" class="input mono" placeholder="eyJhbGciOi..." required />
-        </label>
-        <p class="text-muted small-note">
-          Pastikan <code>schema.sql</code> sudah dijalankan di SQL Editor Supabase sebelum sinkronisasi.
-        </p>
-        <div class="form-actions split">
-          <button id="btnClearConfig" type="button" class="btn btn-ghost">Mode Lokal</button>
-          <button type="submit" class="btn btn-primary">Simpan &amp; Hubungkan</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <div id="toast" class="toast" hidden></div>
 
   <script src="app.js"></script>
 </body>
