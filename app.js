@@ -295,7 +295,7 @@ function extractMonthCode(dateStr) {
   const s = String(dateStr).toLowerCase().trim();
   // Match Indonesian or English month names first
   for (const [k, code] of Object.entries(ID_MONTH_LOOKUP)) {
-    const re = new RegExp(`\b${k}\b`, "i");
+    const re = new RegExp(`(^|[^a-z0-9])${k}($|[^a-z0-9])`, "i");
     if (re.test(s)) return code;
   }
   // Match YYYY-MM-DD or YYYY/MM/DD
@@ -321,6 +321,23 @@ function getQuarterFromMonth(monthCode) {
   if (n >= 7 && n <= 9) return "Q3";
   if (n >= 10 && n <= 12) return "Q4";
   return "";
+}
+
+function detectPoTag(po) {
+  const text = [
+    po.no_po || "",
+    po.keterangan_po || "",
+    po.ket_po || "",
+    po.item_summary || ""
+  ].join(" ").toUpperCase();
+
+  const isRevisi = /\b(REV|REVISI|REVISED)\b/.test(text);
+  const isTambahan = /\b(ADD|TAMBAHAN|TAMBAH|SUSULAN|EXTRA)\b/.test(text);
+
+  if (isRevisi && isTambahan) return { type: "REVISI+TAMBAHAN", label: "REVISI & TAMBAHAN" };
+  if (isRevisi) return { type: "REVISI", label: "REVISI" };
+  if (isTambahan) return { type: "TAMBAHAN", label: "TAMBAHAN" };
+  return { type: "", label: "" };
 }
 
 function normalizeAttachments(raw) {
@@ -646,9 +663,22 @@ function renderPembayaranMenu(filteredPoRows) {
         .filter(Boolean)
         .join(" | ");
 
+      const poTag = detectPoTag(r);
+      const rowExtraClass = poTag.type.includes("REVISI")
+        ? " po-row-revisi"
+        : poTag.type.includes("TAMBAHAN")
+          ? " po-row-tambahan"
+          : "";
+      const tagBadgeHtml = poTag.type
+        ? `<span class="po-tag ${poTag.type.includes("REVISI") ? "po-tag-revisi" : "po-tag-tambahan"}">${escapeHtml(poTag.label)}</span>`
+        : "";
+
       return `
-        <tr class="po-row" data-po-id="${escapeHtml(r.id)}">
-          <td class="mono cell-strong">${escapeHtml(r.no_po || "-")}</td>
+        <tr class="po-row${rowExtraClass}" data-po-id="${escapeHtml(r.id)}">
+          <td class="mono cell-strong">
+            <div>${escapeHtml(r.no_po || "-")}</div>
+            ${tagBadgeHtml ? `<div class="po-tag-wrap">${tagBadgeHtml}</div>` : ""}
+          </td>
           <td><span class="badge badge-outline">${escapeHtml(r.proyek || "-")}</span></td>
           <td>${escapeHtml(r.supplier || "-")}</td>
           <td class="mono">${sjInv ? escapeHtml(sjInv) : `<span class="text-muted">-</span>`}</td>

@@ -1002,3 +1002,46 @@ body {
 .data-table td.num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Penanda visual Tambahan & Revisi pada baris PO */
+.po-row-tambahan {
+  background-color: #f0f9ff;
+  box-shadow: inset 4px 0 0 #0284c7;
+}
+
+.po-row-tambahan:hover {
+  background-color: #e0f2fe;
+}
+
+.po-row-revisi {
+  background-color: #fffbeb;
+  box-shadow: inset 4px 0 0 #d97706;
+}
+
+.po-row-revisi:hover {
+  background-color: #fef3c7;
+}
+
+.po-tag-wrap {
+  margin-top: 4px;
+}
+
+.po-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-family: inherit;
+}
+
+.po-tag-tambahan {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.po-tag-revisi {
+  background: #d97706;
+  color: #ffffff;
+}
