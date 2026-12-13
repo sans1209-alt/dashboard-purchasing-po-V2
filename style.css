@@ -974,3 +974,31 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Readability & Table Polish */
+.toolbar {
+  position: sticky;
+  top: 10px;
+  z-index: 25;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.data-table tbody tr.po-row:nth-child(even) {
+  background: rgba(15, 23, 42, 0.015);
+}
+
+.data-table tbody tr.po-row:hover {
+  background: rgba(37, 99, 235, 0.05);
+}
+
+.data-table th.num,
+.data-table td.num {
+  font-variant-numeric: tabular-nums;
+}
