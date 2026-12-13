@@ -56,9 +56,9 @@ body {
 
 /* Shell */
 .app-shell {
-  max-width: 1440px;
+  max-width: 1760px;
   margin: 0 auto;
-  padding: 24px 28px 64px;
+  padding: 20px 22px 64px;
 }
 
 /* Topbar */
@@ -326,7 +326,7 @@ body {
 
 .data-table th {
   text-align: left;
-  padding: 10px 12px;
+  padding: 11px 14px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
@@ -339,7 +339,7 @@ body {
 }
 
 .data-table td {
-  padding: 11px 12px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
 }
@@ -535,7 +535,7 @@ body {
 .allocations-box {
   border: 1px solid var(--border-medium);
   background: var(--bg-page);
-  padding: 10px 12px;
+  padding: 11px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -601,7 +601,7 @@ body {
 .batch-log {
   border: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
-  padding: 10px 12px;
+  padding: 11px 14px;
   font-family: var(--font-mono);
   font-size: 12px;
   max-height: 180px;
@@ -709,4 +709,42 @@ body {
 
 .menu-view[hidden] {
   display: none;
+}
+
+
+/* Colored Status Badges */
+.badge-status-done {
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #86efac;
+}
+
+.badge-status-partial {
+  background: #fef9c3;
+  color: #713f12;
+  border: 1px solid #fde047;
+}
+
+.badge-status-open {
+  background: #fee2e2;
+  color: #7f1d1d;
+  border: 1px solid #fca5a5;
+}
+
+.badge-status-neutral {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.item-summary-cell {
+  max-width: 260px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.supplier-cell {
+  max-width: 240px;
+  white-space: normal;
+  line-height: 1.4;
 }
