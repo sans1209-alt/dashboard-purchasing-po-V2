@@ -19,11 +19,12 @@ const state = {
   pembelianItems: [],
   syncLogs: [],
   selectedPoId: null,
-  activeMenu: "overview",
+  activeMenu: "dashboard",
   batchFiles: [],
   filters: {
     search: "",
     proyek: "",
+    bulan: "",
     statusKirim: "",
     statusBayar: ""
   }
@@ -67,6 +68,24 @@ const el = {
   proyekTableBody: document.getElementById("proyekTableBody"),
   proyekSummaryCount: document.getElementById("proyekSummaryCount"),
   btnQuickBatchFromLog: document.getElementById("btnQuickBatchFromLog"),
+  filterBulan: document.getElementById("filterBulan"),
+  menuDashQuarter: document.getElementById("menuDashQuarter"),
+  menuCountPeriod: document.getElementById("menuCountPeriod"),
+  dashActiveFilterLabel: document.getElementById("dashActiveFilterLabel"),
+  quarterCardsGrid: document.getElementById("quarterCardsGrid"),
+  monthlyChartBox: document.getElementById("monthlyChartBox"),
+  dashStatusKirimBars: document.getElementById("dashStatusKirimBars"),
+  dashDocsSummary: document.getElementById("dashDocsSummary"),
+  quarterReportBody: document.getElementById("quarterReportBody"),
+  monthlyReportBody: document.getElementById("monthlyReportBody"),
+  poPhotoInput: document.getElementById("poPhotoInput"),
+  poPhotoGallery: document.getElementById("poPhotoGallery"),
+  pbSjPhotoInput: document.getElementById("pbSjPhotoInput"),
+  pbInvPhotoInput: document.getElementById("pbInvPhotoInput"),
+  photoPreviewModal: document.getElementById("photoPreviewModal"),
+  photoPreviewType: document.getElementById("photoPreviewType"),
+  photoPreviewTitle: document.getElementById("photoPreviewTitle"),
+  photoPreviewImg: document.getElementById("photoPreviewImg"),
   // PO Modal
   poModal: document.getElementById("poModal"),
   modalPoTitle: document.getElementById("modalPoTitle"),
@@ -240,6 +259,146 @@ function recalculateLocalPo(poId) {
   }
 }
 
+
+const MONTH_NAMES = {
+  "01": "Januari",
+  "02": "Februari",
+  "03": "Maret",
+  "04": "April",
+  "05": "Mei",
+  "06": "Juni",
+  "07": "Juli",
+  "08": "Agustus",
+  "09": "September",
+  "10": "Oktober",
+  "11": "November",
+  "12": "Desember"
+};
+
+const ID_MONTH_LOOKUP = {
+  jan: "01", januari: "01",
+  feb: "02", februari: "02", pebruari: "02",
+  mar: "03", maret: "03",
+  apr: "04", april: "04",
+  mei: "05", may: "05",
+  jun: "06", juni: "06",
+  jul: "07", juli: "07",
+  agu: "08", ags: "08", agustus: "08", aug: "08", august: "08",
+  sep: "09", sept: "09", september: "09",
+  okt: "10", oktober: "10", oct: "10", october: "10",
+  nov: "11", nop: "11", november: "11", nopember: "11",
+  des: "12", desember: "12", dec: "12", december: "12"
+};
+
+function extractMonthCode(dateStr) {
+  if (!dateStr) return "";
+  const s = String(dateStr).toLowerCase().trim();
+  // Match Indonesian or English month names first
+  for (const [k, code] of Object.entries(ID_MONTH_LOOKUP)) {
+    const re = new RegExp(`\b${k}\b`, "i");
+    if (re.test(s)) return code;
+  }
+  // Match YYYY-MM-DD or YYYY/MM/DD
+  const isoMatch = s.match(/\b\d{4}[-/](\d{1,2})[-/]\d{1,2}\b/);
+  if (isoMatch) {
+    const m = isoMatch[1].padStart(2, "0");
+    return MONTH_NAMES[m] ? m : "";
+  }
+  // Match DD/MM/YYYY or DD-MM-YYYY
+  const dmyMatch = s.match(/\b\d{1,2}[-/](\d{1,2})[-/]\d{2,4}\b/);
+  if (dmyMatch) {
+    const m = dmyMatch[1].padStart(2, "0");
+    return MONTH_NAMES[m] ? m : "";
+  }
+  return "";
+}
+
+function getQuarterFromMonth(monthCode) {
+  if (!monthCode) return "";
+  const n = parseInt(monthCode, 10);
+  if (n >= 1 && n <= 3) return "Q1";
+  if (n >= 4 && n <= 6) return "Q2";
+  if (n >= 7 && n <= 9) return "Q3";
+  if (n >= 10 && n <= 12) return "Q4";
+  return "";
+}
+
+function normalizeAttachments(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  return [];
+}
+
+function readFileAsCompressedDataUrl(file, maxWidth = 1280, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Gagal membaca file foto"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result || ""));
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadPhotoFiles(files, docType, refCode) {
+  const results = [];
+  for (const file of Array.from(files || [])) {
+    const dataUrl = await readFileAsCompressedDataUrl(file);
+    let url = dataUrl;
+    if (state.isConnected && state.supabase) {
+      try {
+        const safeName = `${docType.toLowerCase()}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+        const blob = await (await fetch(dataUrl)).blob();
+        const { error: upErr } = await state.supabase.storage
+          .from("purchase-docs")
+          .upload(safeName, blob, { contentType: "image/jpeg", upsert: false });
+        if (!upErr) {
+          const { data: pub } = state.supabase.storage.from("purchase-docs").getPublicUrl(safeName);
+          if (pub && pub.publicUrl) url = pub.publicUrl;
+        }
+      } catch (e) {
+        // Fallback otomatis ke dataUrl jika bucket belum dibuat
+      }
+    }
+    results.push({
+      id: uuid(),
+      doc_type: docType,
+      ref_code: refCode || "",
+      name: file.name,
+      url,
+      uploaded_at: new Date().toISOString()
+    });
+  }
+  return results;
+}
+
+function openPhotoPreview(att) {
+  if (!att || !att.url || !el.photoPreviewModal) return;
+  el.photoPreviewType.textContent = `DOKUMEN ${att.doc_type || "FOTO"}`;
+  el.photoPreviewTitle.textContent = att.name || att.ref_code || "Lampiran Foto";
+  el.photoPreviewImg.src = att.url;
+  el.photoPreviewModal.hidden = false;
+}
+
 function buildMonitoringRows() {
   return state.poList.map((po) => {
     const poItems = state.items.filter((i) => i.po_penerbit_id === po.id);
@@ -262,8 +421,19 @@ function buildMonitoringRows() {
       ? `${allItemNames.slice(0, 3).join(", ")} (+${allItemNames.length - 3} item)`
       : allItemNames.join(", ");
 
+    const monthCode = extractMonthCode(po.tgl_po);
+    const quarterCode = getQuarterFromMonth(monthCode);
+    const poAtts = normalizeAttachments(po.attachments);
+    const pbAtts = poPbs.flatMap((pb) => normalizeAttachments(pb.attachments));
+
     return {
       ...po,
+      bulan_code: monthCode,
+      bulan_label: monthCode ? MONTH_NAMES[monthCode] : "Tanpa Tanggal",
+      kuartal: quarterCode || "-",
+      attachments_list: poAtts,
+      pb_attachments_list: pbAtts,
+      total_attachments_count: poAtts.length + pbAtts.length,
       item_count: poItems.length,
       item_summary: itemSummary,
       total_qty_po: totalQtyPo,
@@ -365,6 +535,7 @@ function populateProyekFilter() {
 function getFilteredPoRows(rows) {
   const q = state.filters.search.toLowerCase().trim();
   return rows.filter((r) => {
+    if (state.filters.bulan && r.bulan_code !== state.filters.bulan) return false;
     if (state.filters.proyek && r.proyek !== state.filters.proyek) return false;
     if (state.filters.statusKirim && r.status_kirim !== state.filters.statusKirim) return false;
     if (state.filters.statusBayar && r.status_bayar !== state.filters.statusBayar) return false;
@@ -425,7 +596,7 @@ function renderPengirimanMenu(filteredPoRows) {
   if (el.pbSummaryCount) el.pbSummaryCount.textContent = `${pbs.length} transaksi`;
 
   if (!pbs.length) {
-    el.pbTableBody.innerHTML = `<tr><td colspan="12" class="empty-cell">Belum ada data PO Pembelian / Surat Jalan yang sesuai filter.</td></tr>`;
+    el.pbTableBody.innerHTML = `<tr><td colspan="13" class="empty-cell">Belum ada data PO Pembelian / Surat Jalan yang sesuai filter.</td></tr>`;
     return;
   }
 
@@ -442,6 +613,7 @@ function renderPengirimanMenu(filteredPoRows) {
           <td>${escapeHtml(pb.tgl_kirim || "-")}</td>
           <td class="mono">${escapeHtml(pb.no_surat_jalan || "-")}</td>
           <td class="mono">${escapeHtml(pb.no_invoice || "-")}</td>
+          <td class="mono">${normalizeAttachments(pb.attachments).length ? `${normalizeAttachments(pb.attachments).length} foto` : `<span class="text-muted">-</span>`}</td>
           <td class="num">${formatRupiah(pb.total_pembelian)}</td>
           <td class="num">${formatRupiah(pb.yang_sudah_terbayar)}</td>
           <td class="num cell-strong">${formatRupiah(sisaBayar)}</td>
@@ -622,6 +794,182 @@ function setActiveMenu(menuKey) {
   });
 }
 
+
+function renderDashboardAndReports(allRows, filteredRows) {
+  const activeRows = (state.filters.bulan || state.filters.proyek || state.filters.statusKirim || state.filters.statusBayar || state.filters.search)
+    ? filteredRows
+    : allRows;
+
+  if (el.dashActiveFilterLabel) {
+    const parts = [];
+    if (state.filters.bulan) parts.push(`Bulan: ${MONTH_NAMES[state.filters.bulan] || state.filters.bulan}`);
+    if (state.filters.proyek) parts.push(`Proyek: ${state.filters.proyek}`);
+    if (state.filters.statusKirim) parts.push(`Kirim: ${state.filters.statusKirim}`);
+    if (state.filters.statusBayar) parts.push(`Bayar: ${state.filters.statusBayar}`);
+    el.dashActiveFilterLabel.textContent = parts.length ? parts.join(" · ") : "Semua Periode";
+  }
+
+  if (el.menuDashQuarter) {
+    el.menuDashQuarter.textContent = state.filters.bulan
+      ? `${getQuarterFromMonth(state.filters.bulan) || "BLN"} · ${MONTH_NAMES[state.filters.bulan].slice(0, 3).toUpperCase()}`
+      : "ALL";
+  }
+
+  // Quarter stats across allRows so Q1-Q4 remain readable as full-year comparison
+  const quartersDef = [
+    { q: "Q1", label: "Kuartal I", months: "Jan – Mar", codes: ["01", "02", "03"] },
+    { q: "Q2", label: "Kuartal II", months: "Apr – Jun", codes: ["04", "05", "06"] },
+    { q: "Q3", label: "Kuartal III", months: "Jul – Sep", codes: ["07", "08", "09"] },
+    { q: "Q4", label: "Kuartal IV", months: "Okt – Des", codes: ["10", "11", "12"] }
+  ];
+
+  const qStats = quartersDef.map((qd) => {
+    const list = allRows.filter((r) => qd.codes.includes(r.bulan_code));
+    return {
+      ...qd,
+      poCount: list.length,
+      sisaQty: list.reduce((a, b) => a + Number(b.total_sisa_qty || 0), 0),
+      totalPo: list.reduce((a, b) => a + Number(b.total_po || 0), 0),
+      totalPb: list.reduce((a, b) => a + Number(b.total_pembelian || 0), 0),
+      terbayar: list.reduce((a, b) => a + Number(b.total_terbayar || 0), 0),
+      sisaBayar: list.reduce((a, b) => a + Number(b.total_sisa_bayar || 0), 0)
+    };
+  });
+
+  if (el.quarterCardsGrid) {
+    el.quarterCardsGrid.innerHTML = qStats
+      .map(
+        (qs) => `
+        <div class="quarter-card" data-jump-month="${qs.codes[0]}" title="Klik untuk melihat data awal ${qs.q}">
+          <div class="quarter-card-head">
+            <span class="quarter-title">${qs.q}</span>
+            <span class="quarter-months">${qs.months}</span>
+          </div>
+          <div class="quarter-val">${formatRupiah(qs.totalPo)}</div>
+          <div class="quarter-meta">${qs.poCount} PO · Sisa Bayar: ${formatRupiah(qs.sisaBayar)}</div>
+        </div>`
+      )
+      .join("");
+  }
+
+  // Monthly stats (01..12)
+  const monthCodes = Object.keys(MONTH_NAMES);
+  const mStats = monthCodes.map((code) => {
+    const list = allRows.filter((r) => r.bulan_code === code);
+    return {
+      code,
+      name: MONTH_NAMES[code],
+      quarter: getQuarterFromMonth(code),
+      poCount: list.length,
+      sisaQty: list.reduce((a, b) => a + Number(b.total_sisa_qty || 0), 0),
+      totalPo: list.reduce((a, b) => a + Number(b.total_po || 0), 0),
+      totalPb: list.reduce((a, b) => a + Number(b.total_pembelian || 0), 0),
+      terbayar: list.reduce((a, b) => a + Number(b.total_terbayar || 0), 0),
+      sisaBayar: list.reduce((a, b) => a + Number(b.total_sisa_bayar || 0), 0)
+    };
+  });
+
+  if (el.monthlyChartBox) {
+    const maxVal = Math.max(...mStats.map((m) => m.totalPo), 1);
+    el.monthlyChartBox.innerHTML = mStats
+      .map((m) => {
+        const pct = Math.min(100, Math.round((m.totalPo / maxVal) * 100));
+        return `
+          <div class="bar-row">
+            <span class="mono" style="font-weight:600;">${m.name.slice(0, 3)}</span>
+            <div class="bar-track" title="${m.name}: ${formatRupiah(m.totalPo)} (${m.poCount} PO)">
+              <div class="bar-fill" style="width:${pct}%;"></div>
+            </div>
+            <span class="mono" style="text-align:right;font-size:11px;">${formatRupiah(m.totalPo)}</span>
+          </div>`;
+      })
+      .join("");
+  }
+
+  // Status kirim bars on dashboard using activeRows
+  if (el.dashStatusKirimBars) {
+    const totalAct = Math.max(activeRows.length, 1);
+    const statuses = [
+      { key: "DONE", label: "DONE (Selesai Kirim)" },
+      { key: "PARTIAL", label: "PARTIAL (Kirim Sebagian)" },
+      { key: "OPEN", label: "OPEN (Belum Kirim)" }
+    ];
+    el.dashStatusKirimBars.innerHTML = statuses
+      .map((st) => {
+        const cnt = activeRows.filter((r) => r.status_kirim === st.key).length;
+        const pct = Math.round((cnt / totalAct) * 100);
+        return `
+          <div class="meter-item">
+            <div class="meter-top">
+              <span>${st.label}</span>
+              <span class="mono">${cnt} PO (${pct}%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  // Photo document summary
+  if (el.dashDocsSummary) {
+    const poPhotos = allRows.reduce((a, r) => a + (r.attachments_list ? r.attachments_list.length : 0), 0);
+    const sjPhotos = state.pembelian.reduce((a, pb) => {
+      const atts = normalizeAttachments(pb.attachments);
+      return a + atts.filter((x) => x.doc_type === "SJ").length;
+    }, 0);
+    const invPhotos = state.pembelian.reduce((a, pb) => {
+      const atts = normalizeAttachments(pb.attachments);
+      return a + atts.filter((x) => x.doc_type === "INVOICE").length;
+    }, 0);
+
+    el.dashDocsSummary.innerHTML = `
+      <div class="doc-stat-box"><span>FOTO PO PENERBIT</span><strong>${poPhotos}</strong></div>
+      <div class="doc-stat-box"><span>FOTO SURAT JALAN</span><strong>${sjPhotos}</strong></div>
+      <div class="doc-stat-box"><span>FOTO INVOICE</span><strong>${invPhotos}</strong></div>
+    `;
+  }
+
+  // Render Quarter Report Table
+  if (el.quarterReportBody) {
+    el.quarterReportBody.innerHTML = qStats
+      .map(
+        (qs) => `
+        <tr class="po-row" data-filter-month="${qs.codes[0]}">
+          <td class="mono cell-strong">${qs.q} (${qs.label})</td>
+          <td>${qs.months}</td>
+          <td class="num">${qs.poCount}</td>
+          <td class="num">${formatQty(qs.sisaQty)}</td>
+          <td class="num cell-strong">${formatRupiah(qs.totalPo)}</td>
+          <td class="num">${formatRupiah(qs.totalPb)}</td>
+          <td class="num">${formatRupiah(qs.terbayar)}</td>
+          <td class="num cell-strong">${formatRupiah(qs.sisaBayar)}</td>
+        </tr>`
+      )
+      .join("");
+  }
+
+  // Render Monthly Report Table
+  if (el.monthlyReportBody) {
+    el.monthlyReportBody.innerHTML = mStats
+      .map(
+        (m) => `
+        <tr class="po-row" data-filter-month="${m.code}">
+          <td class="cell-strong">${m.name}</td>
+          <td class="mono">${m.quarter}</td>
+          <td class="num">${m.poCount}</td>
+          <td class="num">${formatQty(m.sisaQty)}</td>
+          <td class="num cell-strong">${formatRupiah(m.totalPo)}</td>
+          <td class="num">${formatRupiah(m.totalPb)}</td>
+          <td class="num">${formatRupiah(m.terbayar)}</td>
+          <td class="num cell-strong">${formatRupiah(m.sisaBayar)}</td>
+        </tr>`
+      )
+      .join("");
+  }
+}
+
 function renderAll() {
   const rows = buildMonitoringRows();
   const filteredRows = getFilteredPoRows(rows);
@@ -632,6 +980,7 @@ function renderAll() {
   renderPembayaranMenu(filteredRows);
   renderItemSisaMenu(filteredRows);
   renderSupplierProyekMenu(filteredRows);
+  renderDashboardAndReports(rows, filteredRows);
   renderSyncLogs();
 }
 
@@ -678,7 +1027,7 @@ function renderPoTable(filtered) {
   if (!filtered.length) {
     el.poTableBody.innerHTML = `
       <tr>
-        <td colspan="13" class="empty-cell">
+        <td colspan="14" class="empty-cell">
           Belum ada data PO. Klik <strong>+ Batch Sinkron CSV</strong> untuk mengimpor file CSV lama Anda.
         </td>
       </tr>`;
@@ -709,6 +1058,7 @@ function renderPoTable(filtered) {
           <td class="num cell-strong">${formatQty(r.total_sisa_qty)}</td>
           <td class="num cell-strong">${formatRupiah(r.total_po)}</td>
           <td class="mono">${sjInv ? escapeHtml(sjInv) : `<span class="text-muted">${r.pembelian_count}x PB</span>`}</td>
+          <td class="mono">${r.total_attachments_count ? `${r.total_attachments_count} foto` : `<span class="text-muted">-</span>`}</td>
           <td>${statusBadge(r.status_kirim)}</td>
           <td>${statusBadge(r.status_bayar)}</td>
           <td>
@@ -743,6 +1093,58 @@ function renderSyncLogs() {
 }
 
 // PO Detail & Multi PO Pembelian Modal
+
+function renderPoPhotoGallery(po) {
+  if (!el.poPhotoGallery) return;
+  const atts = normalizeAttachments(po.attachments);
+  if (!atts.length) {
+    el.poPhotoGallery.innerHTML = `<span class="text-muted small-note">Belum ada foto PO Penerbit diunggah.</span>`;
+    return;
+  }
+  el.poPhotoGallery.innerHTML = atts
+    .map(
+      (att, idx) => `
+      <div class="photo-thumb-card">
+        <img src="${escapeHtml(att.url)}" alt="${escapeHtml(att.name || "Foto PO")}" data-po-photo-idx="${idx}" />
+        <span class="photo-thumb-label">${escapeHtml(att.name || "Foto PO")}</span>
+        <div class="photo-thumb-actions">
+          <button type="button" class="btn btn-ghost btn-sm btn-view-po-photo" data-po-photo-idx="${idx}" style="height:22px;padding:0 6px;font-size:10px;">Lihat</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-del-po-photo" data-po-photo-idx="${idx}" style="height:22px;padding:0 6px;font-size:10px;">Hapus</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+async function handlePoPhotoUpload(e) {
+  const poId = state.selectedPoId;
+  if (!poId) return;
+  const po = state.poList.find((p) => p.id === poId);
+  if (!po) return;
+
+  const files = e.target.files;
+  if (!files || !files.length) return;
+
+  const uploaded = await uploadPhotoFiles(files, "PO", po.no_po);
+  const nextAtts = [...normalizeAttachments(po.attachments), ...uploaded];
+  po.attachments = nextAtts;
+
+  if (state.isConnected && state.supabase) {
+    try {
+      await state.supabase.from("po_penerbit").update({ attachments: nextAtts }).eq("id", poId);
+    } catch (err) {
+      console.warn("Update PO attachments warning:", err);
+    }
+  } else {
+    saveLocalDb();
+  }
+
+  e.target.value = "";
+  renderPoPhotoGallery(po);
+  renderAll();
+  showToast(`${uploaded.length} foto PO berhasil diunggah.`);
+}
+
 function openPoModal(poId) {
   const po = state.poList.find((p) => p.id === poId);
   if (!po) return;
@@ -752,6 +1154,7 @@ function openPoModal(poId) {
   const poPbs = state.pembelian.filter((p) => p.po_penerbit_id === poId);
 
   el.modalPoTitle.textContent = `${po.no_po} — ${po.supplier}`;
+  renderPoPhotoGallery(po);
   el.poMetaGrid.innerHTML = `
     <div class="meta-item"><span>Proyek / Bagian</span><strong>${escapeHtml(po.proyek)} · ${escapeHtml(po.bagian || "-")}</strong></div>
     <div class="meta-item"><span>No. PR / SPK</span><strong class="mono">${escapeHtml(po.no_pr || "-")} / ${escapeHtml(po.no_spk || "-")}</strong></div>
@@ -890,9 +1293,14 @@ async function handleCreatePoPembelian(e) {
     }
   });
 
+  const sjUploaded = await uploadPhotoFiles(el.pbSjPhotoInput?.files, "SJ", noPembelian);
+  const invUploaded = await uploadPhotoFiles(el.pbInvPhotoInput?.files, "INVOICE", noPembelian);
+  const combinedPbAtts = [...sjUploaded, ...invUploaded];
+
   const pbRecord = {
     id: uuid(),
     po_penerbit_id: poId,
+    attachments: combinedPbAtts,
     no_pembelian: noPembelian,
     tgl_kirim: cleanStr(el.pbTglKirim.value),
     no_surat_jalan: cleanStr(el.pbNoSj.value),
@@ -923,6 +1331,7 @@ async function handleCreatePoPembelian(e) {
           sisa_belum_terbayar: pbRecord.sisa_belum_terbayar,
           status_bayar: pbRecord.status_bayar,
           catatan: pbRecord.catatan,
+          attachments: pbRecord.attachments,
           source_file: pbRecord.source_file
         }])
         .select()
@@ -1435,8 +1844,9 @@ function bindEvents() {
     renderAll();
   });
   el.btnResetFilter.addEventListener("click", () => {
-    state.filters = { search: "", proyek: "", statusKirim: "", statusBayar: "" };
+    state.filters = { search: "", bulan: "", proyek: "", statusKirim: "", statusBayar: "" };
     el.searchInput.value = "";
+    if (el.filterBulan) el.filterBulan.value = "";
     el.filterProyek.value = "";
     el.filterStatusKirim.value = "";
     el.filterStatusBayar.value = "";
@@ -1512,6 +1922,59 @@ function bindEvents() {
       const poId = (btn && btn.dataset.poId) || (row && row.dataset.poId);
       if (poId) openPoModal(poId);
     });
+  });
+
+  if (el.filterBulan) {
+    el.filterBulan.addEventListener("change", (e) => {
+      state.filters.bulan = e.target.value;
+      renderAll();
+    });
+  }
+
+  if (el.poPhotoInput) {
+    el.poPhotoInput.addEventListener("change", handlePoPhotoUpload);
+  }
+
+  if (el.poPhotoGallery) {
+    el.poPhotoGallery.addEventListener("click", async (e) => {
+      const po = state.poList.find((p) => p.id === state.selectedPoId);
+      if (!po) return;
+      const atts = normalizeAttachments(po.attachments);
+      const viewBtn = e.target.closest("[data-po-photo-idx]");
+      if (!viewBtn) return;
+      const idx = Number(viewBtn.dataset.poPhotoIdx);
+      const att = atts[idx];
+      if (!att) return;
+
+      if (e.target.closest(".btn-del-po-photo")) {
+        const filteredAtts = atts.filter((_, i) => i !== idx);
+        po.attachments = filteredAtts;
+        if (state.isConnected && state.supabase) {
+          await state.supabase.from("po_penerbit").update({ attachments: filteredAtts }).eq("id", po.id);
+        } else {
+          saveLocalDb();
+        }
+        renderPoPhotoGallery(po);
+        renderAll();
+        showToast("Foto PO dihapus.");
+      } else {
+        openPhotoPreview(att);
+      }
+    });
+  }
+
+  // Jump from Quarter card or Month/Quarter report table to PO list filtered by month
+  document.addEventListener("click", (e) => {
+    const qCard = e.target.closest("[data-jump-month]");
+    const mRow = e.target.closest("[data-filter-month]");
+    const monthCode = (qCard && qCard.dataset.jumpMonth) || (mRow && mRow.dataset.filterMonth);
+    if (monthCode && el.filterBulan) {
+      state.filters.bulan = monthCode;
+      el.filterBulan.value = monthCode;
+      setActiveMenu("overview");
+      renderAll();
+      showToast(`Menampilkan PO bulan ${MONTH_NAMES[monthCode] || monthCode}`);
+    }
   });
 
   el.btnClearConfig.addEventListener("click", async () => {
